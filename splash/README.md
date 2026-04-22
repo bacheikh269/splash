@@ -113,4 +113,4 @@ http://<IP_DU_RASPBERRY>:5000
 
 ## 👥 Équipe
 
-Projet réalisé par [Noms des 5 membres]
+Projet réalisé par SAID HASSANI Bacheikh, PEZE William, HUOT Brieuc, MAZURE Pierre, BOUDRY Benjamin
