@@ -8,7 +8,7 @@ une alerte email quand le réservoir doit être rempli.
 
 ---
 
-## Matériel requis
+## Matériel utilisés
 
 - Raspberry Pi 3 Model B (ou supérieur) avec Raspberry Pi OS
 - **GrovePi+ HAT** (pour brancher les modules Grove)
@@ -18,18 +18,16 @@ une alerte email quand le réservoir doit être rempli.
 - Alimentation 5V 2.5A
 - Un réservoir d'eau (bouteille, seau, bac…)
 
-## Câblage
+## Notre câblage
 
-Branchez les modules sur le GrovePi+ HAT :
+branchement des modules sur le GrovePi+ HAT :
 
 | Module | Port Grove | Pin (config.py) |
 |---|---|---|
 | Grove Ultrasonic Ranger | **D4** | `ULTRASONIC_PIN = 4` |
 | Grove LED Bar | **D5** | `LED_BAR_DATA_PIN = 5` |
 
-Placez le capteur ultrason au-dessus d'un réservoir, face vers le bas, bien fixé.
-Il doit y avoir au moins 3 cm entre le capteur et la surface de l'eau quand le réservoir est plein.
-
+On place le capteur ultrason au-dessus d'un réservoir face vers le bas bien fixé. Il doit y avoir au moins 3 cm entre le capteur et la surface de l'eau quand le réservoir est plein
 
 ## Installation
 
