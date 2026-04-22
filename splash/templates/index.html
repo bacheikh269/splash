@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Splash — Monitoring du réservoir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --cream: #F5F1E8;
+      --paper: #FFFEF9;
+      --ink: #2D3A2E;
+      --moss: #5A7A5C;
+      --moss-dark: #3D5A3F;
+      --terracotta: #C97B4A;
+      --amber: #E8A339;
+      --rust: #D64545;
+      --sage: #A8B5A0;
+      --stone: #7A8C7B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Fraunces', Georgia, serif;
+      background: var(--cream);
+      color: var(--ink);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(90, 122, 92, 0.04) 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(201, 123, 74, 0.04) 0%, transparent 40%);
+    }
+
+    .noise {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      opacity: 0.35;
+      mix-blend-mode: multiply;
+      z-index: 1;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 40px 32px;
+    }
+
+    /* ─── EN-TÊTE ─── */
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 24px;
+      border-bottom: 1px solid rgba(45, 58, 46, 0.12);
+      margin-bottom: 48px;
+      animation: fadeUp 0.8s ease-out;
+    }
+
+    .brand {
+      font-size: 42px;
+      font-weight: 500;
+      letter-spacing: -1.5px;
+      font-style: italic;
+    }
+    .brand::before {
+      content: "✦";
+      color: var(--terracotta);
+      margin-right: 10px;
+      font-style: normal;
+      font-size: 20px;
+      vertical-align: 4px;
+    }
+
+    .tagline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--moss);
+      box-shadow: 0 0 0 3px rgba(90, 122, 92, 0.2);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(90, 122, 92, 0.2); }
+      50%      { box-shadow: 0 0 0 6px rgba(90, 122, 92, 0.0); }
+    }
+
+    /* ─── GRILLE PRINCIPALE ─── */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 32px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--paper);
+      border-radius: 3px;
+      padding: 40px;
+      box-shadow: 0 1px 2px rgba(45, 58, 46, 0.04), 0 20px 40px rgba(45, 58, 46, 0.06);
+      position: relative;
+      animation: fadeUp 0.8s ease-out 0.1s both;
+    }
+
+    .card-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--stone);
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      margin-bottom: 28px;
+      font-style: italic;
+    }
+
+    /* ─── JAUGE PRINCIPALE ─── */
+    .gauge-card { text-align: center; }
+
+    .gauge {
+      position: relative;
+      width: 280px;
+      height: 360px;
+      margin: 0 auto 24px;
+    }
+
+    .reservoir {
+      position: absolute;
+      inset: 0;
+      border: 3px solid var(--ink);
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(245, 241, 232, 0.6) 0%, rgba(245, 241, 232, 0.2) 100%);
+    }
+
+    .water {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(180deg, var(--sage) 0%, var(--moss) 50%, var(--moss-dark) 100%);
+      transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1),
+                  background 0.8s ease;
+      overflow: hidden;
+    }
+    .water::before {
+      content: "";
+      position: absolute;
+      top: -12px; left: -20%;
+      width: 140%; height: 24px;
+      background: var(--moss);
+      border-radius: 50%;
+      opacity: 0.9;
+      animation: wave 4s ease-in-out infinite;
+    }
+    .water::after {
+      content: "";
+      position: absolute;
+      top: -8px; left: -20%;
+      width: 140%; height: 24px;
+      background: var(--sage);
+      border-radius: 50%;
+      opacity: 0.6;
+      animation: wave 3s ease-in-out infinite reverse;
+    }
+
+    @keyframes wave {
+      0%, 100% { transform: translateX(0) translateY(0); }
+      50%      { transform: translateX(-10px) translateY(-2px); }
+    }
+
+    .gauge.state-alerte .water { background: linear-gradient(180deg, #F3C678 0%, var(--amber) 60%, #B87F24 100%); }
+    .gauge.state-alerte .water::before { background: var(--amber); }
+    .gauge.state-alerte .water::after { background: #F3C678; }
+
+    .gauge.state-critique .water { background: linear-gradient(180deg, #E88080 0%, var(--rust) 60%, #A62D2D 100%); }
+    .gauge.state-critique .water::before { background: var(--rust); }
+    .gauge.state-critique .water::after { background: #E88080; }
+
+    .gauge-value {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      z-index: 2;
+      mix-blend-mode: difference;
+      color: #FFFEF9;
+    }
+    .gauge-value .pct {
+      font-size: 72px;
+      font-weight: 300;
+      letter-spacing: -3px;
+      line-height: 1;
+    }
+    .gauge-value .unit {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      opacity: 0.8;
+      margin-top: 4px;
+    }
+
+    .graduations {
+      position: absolute;
+      top: 0; right: -24px; bottom: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: var(--stone);
+    }
+    .graduations span::before {
+      content: "— ";
+      color: var(--ink);
+    }
+
+    .gauge-etat {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border-radius: 2px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 500;
+      background: var(--cream);
+      color: var(--moss-dark);
+      border: 1px solid rgba(90, 122, 92, 0.3);
+    }
+    .gauge-etat.state-alerte  { background: #FDF4E0; color: #8A5C1A; border-color: rgba(232, 163, 57, 0.4); }
+    .gauge-etat.state-critique { background: #FDE8E8; color: #8A2525; border-color: rgba(214, 69, 69, 0.4); animation: shake 0.5s ease-in-out infinite; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25%      { transform: translateX(-2px); }
+      75%      { transform: translateX(2px); }
+    }
+
+    /* ─── DÉTAILS DE MESURE ─── */
+    .details {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: rgba(45, 58, 46, 0.1);
+      margin-top: 32px;
+      border: 1px solid rgba(45, 58, 46, 0.1);
+    }
+    .detail {
+      background: var(--paper);
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .detail-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--stone);
+      margin-bottom: 8px;
+    }
+    .detail-value {
+      font-size: 22px;
+      font-weight: 500;
+      font-feature-settings: "tnum";
+    }
+    .detail-unit {
+      font-size: 11px;
+      color: var(--stone);
+      margin-left: 3px;
+      font-style: italic;
+    }
+
+    /* ─── GRAPHIQUE ─── */
+    .chart-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .chart-btn {
+      background: none;
+      border: 1px solid rgba(45, 58, 46, 0.15);
+      color: var(--stone);
+      padding: 6px 14px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+    .chart-btn:hover { border-color: var(--ink); color: var(--ink); }
+    .chart-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 320px;
+    }
+
+    /* ─── STATISTIQUES ─── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      margin-top: 32px;
+      animation: fadeUp 0.8s ease-out 0.3s both;
+    }
+    @media (max-width: 700px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat {
+      background: var(--paper);
+      padding: 28px 24px;
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+      border-top: 3px solid var(--moss);
+    }
+    .stat:nth-child(2) { border-color: var(--terracotta); }
+    .stat:nth-child(3) { border-color: var(--amber); }
+    .stat:nth-child(4) { border-color: var(--sage); }
+
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--stone);
+      margin-bottom: 10px;
+    }
+    .stat-value {
+      font-size: 36px;
+      font-weight: 400;
+      letter-spacing: -1px;
+      font-feature-settings: "tnum";
+    }
+    .stat-value .small {
+      font-size: 16px;
+      color: var(--stone);
+      margin-left: 3px;
+      font-style: italic;
+    }
+
+    /* ─── PIED DE PAGE ─── */
+    .footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(45, 58, 46, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--stone);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      .container { padding: 24px 20px; }
+      .brand { font-size: 32px; }
+      .card { padding: 28px 20px; }
+      .gauge { width: 220px; height: 300px; }
+      .gauge-value .pct { font-size: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+
+  <div class="container">
+    <!-- EN-TÊTE -->
+    <header class="header">
+      <div>
+        <h1 class="brand">Splash</h1>
+        <p class="tagline">Monitoring du réservoir d'arrosage</p>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span id="status-text">En ligne</span>
+      </div>
+    </header>
+
+    <!-- GRILLE PRINCIPALE -->
+    <div class="grid">
+      <!-- JAUGE -->
+      <div class="card gauge-card">
+        <div class="card-label">Niveau actuel</div>
+        <h2 class="card-title">Le réservoir</h2>
+
+        <div class="gauge" id="gauge">
+          <div class="reservoir">
+            <div class="water" id="water" style="height: 0%"></div>
+          </div>
+          <div class="gauge-value">
+            <div class="pct"><span id="niveau-pct">0</span>%</div>
+            <div class="unit">De capacité</div>
+          </div>
+          <div class="graduations">
+            <span>100</span>
+            <span>75</span>
+            <span>50</span>
+            <span>25</span>
+            <span>0</span>
+          </div>
+        </div>
+
+        <div class="gauge-etat" id="etat">
+          <span>État : <span id="etat-texte">--</span></span>
+        </div>
+
+        <div class="details">
+          <div class="detail">
+            <div class="detail-label">Volume</div>
+            <div class="detail-value"><span id="niveau-cm">0</span><span class="detail-unit">cm</span></div>
+          </div>
+          <div class="detail">
+            <div class="detail-label">Distance</div>
+            <div class="detail-value"><span id="distance-cm">0</span><span class="detail-unit">cm</span></div>
+          </div>
+          <div class="detail">
+            <div class="detail-label">Màj</div>
+            <div class="detail-value" style="font-size: 16px;"><span id="maj">--:--</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRAPHIQUE -->
+      <div class="card">
+        <div class="card-label">Évolution</div>
+        <h2 class="card-title">Historique du niveau</h2>
+
+        <div class="chart-controls">
+          <button class="chart-btn active" data-heures="6">6h</button>
+          <button class="chart-btn" data-heures="24">24h</button>
+          <button class="chart-btn" data-heures="72">3j</button>
+          <button class="chart-btn" data-heures="168">7j</button>
+        </div>
+
+        <div class="chart-wrapper">
+          <canvas id="chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATISTIQUES -->
+    <div class="stats-grid">
+      <div class="stat">
+        <div class="stat-label">Mesures (24h)</div>
+        <div class="stat-value"><span id="stat-nb">0</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Moyenne (24h)</div>
+        <div class="stat-value"><span id="stat-moy">0</span><span class="small">%</span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Min / Max (24h)</div>
+        <div class="stat-value">
+          <span id="stat-min">0</span><span class="small">%</span>
+          <span style="color: var(--stone); font-size: 20px;"> · </span>
+          <span id="stat-max">0</span><span class="small">%</span>
+        </div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Alertes (7j)</div>
+        <div class="stat-value"><span id="stat-alertes">0</span></div>
+      </div>
+    </div>
+
+    <!-- PIED DE PAGE -->
+    <footer class="footer">
+      <span>Splash · Projet IoT</span>
+      <span>Seuils : alerte {{ seuil_alerte }}% / critique {{ seuil_critique }}%</span>
+    </footer>
+  </div>
+
+  <script>
+    const SEUIL_ALERTE = {{ seuil_alerte }};
+    const SEUIL_CRITIQUE = {{ seuil_critique }};
+    let chart = null;
+    let heuresActuelles = 6;
+
+    // ─── RÉCUPÉRATION DES DONNÉES ─────────────────────────────────────────
+    async function majNiveau() {
+      try {
+        const r = await fetch("/api/niveau");
+        const data = await r.json();
+
+        document.getElementById("niveau-pct").textContent = Math.round(data.niveau_pourcent);
+        document.getElementById("niveau-cm").textContent = data.niveau_cm;
+        document.getElementById("distance-cm").textContent = data.distance_cm;
+        document.getElementById("etat-texte").textContent = data.etat;
+
+        // Hauteur de l'eau dans la jauge
+        document.getElementById("water").style.height = data.niveau_pourcent + "%";
+
+        // État visuel (couleur de l'eau + badge)
+        const gauge = document.getElementById("gauge");
+        const etat = document.getElementById("etat");
+        gauge.classList.remove("state-alerte", "state-critique");
+        etat.classList.remove("state-alerte", "state-critique");
+        if (data.etat === "ALERTE") {
+          gauge.classList.add("state-alerte");
+          etat.classList.add("state-alerte");
+        } else if (data.etat === "CRITIQUE") {
+          gauge.classList.add("state-critique");
+          etat.classList.add("state-critique");
+        }
+
+        if (data.timestamp) {
+          const d = new Date(data.timestamp.replace(" ", "T") + "Z");
+          document.getElementById("maj").textContent =
+            d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        }
+
+        document.getElementById("status-text").textContent = "En ligne";
+      } catch (e) {
+        document.getElementById("status-text").textContent = "Hors ligne";
+      }
+    }
+
+    async function majStats() {
+      try {
+        const r = await fetch("/api/stats");
+        const s = await r.json();
+        document.getElementById("stat-nb").textContent = s.nb_mesures_24h;
+        document.getElementById("stat-moy").textContent = s.niveau_moyen;
+        document.getElementById("stat-min").textContent = s.niveau_min;
+        document.getElementById("stat-max").textContent = s.niveau_max;
+        document.getElementById("stat-alertes").textContent = s.nb_alertes_7j;
+      } catch (e) { /* silencieux */ }
+    }
+
+    async function majChart(heures = 6) {
+      try {
+        const r = await fetch("/api/historique?heures=" + heures);
+        const data = await r.json();
+
+        const labels = data.map(d => {
+          const dt = new Date(d.timestamp.replace(" ", "T") + "Z");
+          return heures <= 24
+            ? dt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+            : dt.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit" });
+        });
+        const values = data.map(d => d.niveau_pourcent);
+
+        if (chart) {
+          chart.data.labels = labels;
+          chart.data.datasets[0].data = values;
+          chart.update("none");
+        } else {
+          const ctx = document.getElementById("chart").getContext("2d");
+          const gradient = ctx.createLinearGradient(0, 0, 0, 320);
+          gradient.addColorStop(0, "rgba(90, 122, 92, 0.35)");
+          gradient.addColorStop(1, "rgba(90, 122, 92, 0.00)");
+
+          chart = new Chart(ctx, {
+            type: "line",
+            data: {
+              labels,
+              datasets: [{
+                data: values,
+                borderColor: "#3D5A3F",
+                borderWidth: 2,
+                backgroundColor: gradient,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointHoverBackgroundColor: "#C97B4A",
+                pointHoverBorderColor: "#FFFEF9",
+                pointHoverBorderWidth: 2,
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: "#2D3A2E",
+                  titleFont: { family: "Fraunces", size: 13 },
+                  bodyFont: { family: "JetBrains Mono", size: 12 },
+                  padding: 12,
+                  displayColors: false,
+                  callbacks: { label: ctx => ctx.parsed.y + "%" },
+                }
+              },
+              scales: {
+                y: {
+                  min: 0, max: 100,
+                  ticks: {
+                    color: "#7A8C7B",
+                    font: { family: "JetBrains Mono", size: 10 },
+                    callback: v => v + "%",
+                  },
+                  grid: { color: "rgba(45, 58, 46, 0.06)" },
+                },
+                x: {
+                  ticks: {
+                    color: "#7A8C7B",
+                    font: { family: "JetBrains Mono", size: 10 },
+                    maxRotation: 0,
+                    autoSkipPadding: 30,
+                  },
+                  grid: { display: false },
+                }
+              }
+            }
+          });
+        }
+      } catch (e) { /* silencieux */ }
+    }
+
+    // ─── CONTRÔLES ────────────────────────────────────────────────────────
+    document.querySelectorAll(".chart-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chart-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        heuresActuelles = parseInt(btn.dataset.heures);
+        majChart(heuresActuelles);
+      });
+    });
+
+    // ─── INITIALISATION + RAFRAÎCHISSEMENTS ───────────────────────────────
+    majNiveau();
+    majStats();
+    majChart(6);
+
+    setInterval(majNiveau, 5000);       // niveau toutes les 5s
+    setInterval(majStats, 30000);       // stats toutes les 30s
+    setInterval(() => majChart(heuresActuelles), 60000); // graphique toutes les 60s
+  </script>
+</body>
+</html>
